@@ -1,0 +1,1724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CyberQueue — Cyber Cafe Queue & Print Manager</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        .a4-sheet {
+            aspect-ratio: 1 / 1.414;
+        }
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 8mm;
+            }
+            header,
+            main,
+            #settingsModal,
+            #upiModal,
+            #licenseLockScreen,
+            #toast,
+            .no-print {
+                display: none !important;
+            }
+            body {
+                background: #ffffff !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            #previewModal {
+                position: static !important;
+                display: block !important;
+                background: transparent !important;
+                padding: 0 !important;
+                width: 100% !important;
+                height: auto !important;
+            }
+            #previewModal > div {
+                box-shadow: none !important;
+                border: none !important;
+                max-width: none !important;
+                max-height: none !important;
+                background: transparent !important;
+                overflow: visible !important;
+            }
+            #previewModalScroll {
+                padding: 0 !important;
+                background: transparent !important;
+                overflow: visible !important;
+                display: block !important;
+            }
+            #printableArea {
+                width: 100% !important;
+                max-width: none !important;
+                min-height: 270mm !important;
+                margin: 0 !important;
+                padding: 10mm !important;
+                box-shadow: none !important;
+                border: none !important;
+                border-radius: 0 !important;
+                aspect-ratio: auto !important;
+                display: flex !important;
+                flex-direction: column !important;
+                align-items: center !important;
+                justify-content: center !important;
+                background: #ffffff !important;
+            }
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- ============================================== -->
+    <!-- LOCK SCREEN: SELLER PIN & CLIENT LICENSE KEY   -->
+    <!-- ============================================== -->
+    <div id="licenseLockScreen" class="fixed inset-0 z-[100] hidden items-center justify-center bg-slate-900/95 backdrop-blur-md p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 sm:p-7 text-center space-y-5">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-indigo-100 text-indigo-600 flex items-center justify-center">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+            </div>
+            <div>
+                <h2 class="text-xl font-extrabold text-slate-900">CyberQueue Login</h2>
+                <p class="text-xs text-slate-500 mt-1">Owner PIN dalein ya apni Shop License Key se activate karein.</p>
+            </div>
+
+            <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-xl border border-slate-200">
+                <button type="button" id="lockTabSeller" onclick="switchLockTab('seller')"
+                    class="py-2 rounded-lg text-xs font-bold transition bg-white text-indigo-700 shadow-sm">
+                    Seller PIN
+                </button>
+                <button type="button" id="lockTabClient" onclick="switchLockTab('client')"
+                    class="py-2 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900">
+                    Client Key
+                </button>
+            </div>
+
+            <!-- Panel 1: Seller PIN -->
+            <div id="lockPanelSeller" class="space-y-3 text-left">
+                <div>
+                    <label for="sellerPinInput" class="block text-xs font-bold text-slate-600 mb-1">Admin / Seller PIN</label>
+                    <div class="relative">
+                        <input type="password" id="sellerPinInput" inputmode="numeric" autocomplete="off"
+                            placeholder="PIN dalein (2026)"
+                            onkeydown="if(event.key==='Enter'){verifySellerPin();}"
+                            class="w-full pl-3.5 pr-16 py-3 border border-slate-300 rounded-xl text-center text-lg font-mono font-extrabold tracking-[0.35em] outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100">
+                        <button type="button" id="pinToggleBtn" onclick="togglePinVisibility()"
+                            class="absolute right-2.5 top-1/2 -translate-y-1/2 px-2 py-1 text-[11px] font-bold text-indigo-600 hover:bg-indigo-50 rounded-lg">
+                            Show
+                        </button>
+                    </div>
+                </div>
+                <p id="pinErrorMsg" class="hidden text-xs font-bold text-rose-600 text-center">Galat PIN! Sahi Admin PIN dalein.</p>
+                <button type="button" onclick="verifySellerPin()"
+                    class="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-sm shadow-md transition">
+                    Unlock Dashboard
+                </button>
+            </div>
+
+            <!-- Panel 2: Client License Key -->
+            <div id="lockPanelClient" class="hidden space-y-3 text-left">
+                <div>
+                    <label for="actShopName" class="block text-xs font-bold text-slate-600 mb-1">Registered Shop Name</label>
+                    <input type="text" id="actShopName" placeholder="e.g., Gupta Cyber Cafe"
+                        class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm font-semibold outline-none focus:border-indigo-500">
+                </div>
+                <div>
+                    <label for="actLicenseKey" class="block text-xs font-bold text-slate-600 mb-1">License Key</label>
+                    <input type="text" id="actLicenseKey" placeholder="CQ-XXXX-XXXX"
+                        onkeydown="if(event.key==='Enter'){verifyManualActivation();}"
+                        class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm font-mono font-bold uppercase outline-none focus:border-indigo-500">
+                </div>
+                <p id="actErrorMsg" class="hidden text-xs font-bold text-rose-600 text-center">Galat License Key! Shop Name aur Key check karein.</p>
+                <button type="button" onclick="verifyManualActivation()"
+                    class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-sm shadow-md transition">
+                    Activate & Unlock App
+                </button>
+            </div>
+
+            <p class="text-[11px] text-slate-400">Client link ya License Key ke liye seller se contact karein.</p>
+        </div>
+    </div>
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 sm:py-0 sm:h-16 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div class="flex items-center justify-between w-full sm:w-auto gap-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shadow-indigo-200">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6v-8z"/></svg>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="font-extrabold text-slate-900 leading-tight text-base tracking-tight">Cyber<span class="text-indigo-600">Queue</span></h1>
+                            <span id="syncStatusBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700">
+                                <span id="syncDot" class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                <span id="syncText">Activated</span>
+                            </span>
+                        </div>
+                        <p id="headerShopName" class="text-[11px] text-slate-500 truncate max-w-[190px]">Mishra Cyber Cafe</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-1.5 sm:hidden">
+                    <button type="button" onclick="openShopPosterModal()" class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold">
+                        QR Poster
+                    </button>
+                    <button type="button" onclick="lockApp()" title="Lock App" class="p-1.5 bg-slate-100 text-slate-600 rounded-lg text-xs font-bold">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 w-full sm:w-auto">
+                <nav class="flex flex-1 sm:flex-none bg-slate-100 p-1 rounded-xl border border-slate-200/80">
+                    <button type="button" id="tabCustomer" onclick="switchTab('customer')"
+                        class="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 sm:py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                        <span>Customer Upload</span>
+                    </button>
+                    <button type="button" id="tabShopkeeper" onclick="switchTab('shopkeeper')"
+                        class="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 sm:py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white text-indigo-700 shadow-sm">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+                        <span>Dashboard</span>
+                        <span id="pendingBadge" class="ml-1 px-1.5 py-0.5 text-[10px] font-bold bg-amber-500 text-white rounded-full">0</span>
+                    </button>
+                </nav>
+
+                <button type="button" onclick="openShopPosterModal()" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM18 18h3v3h-3z"/></svg>
+                    <span>QR Poster</span>
+                </button>
+                <button type="button" onclick="lockApp()" title="Lock Dashboard" class="hidden sm:inline-flex items-center gap-1 px-2.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                    <span>Lock</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+        <!-- Toast Notification -->
+        <div id="toast" class="fixed bottom-5 right-5 z-50 hidden transition-all duration-300 no-print">
+            <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl flex items-center gap-2.5 text-sm font-medium">
+                <svg class="w-4 h-4 text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                <span id="toastMsg">Done!</span>
+            </div>
+        </div>
+
+        <!-- ============================================== -->
+        <!-- TAB 1: CUSTOMER UPLOAD (QR VIEW)               -->
+        <!-- ============================================== -->
+        <section id="viewCustomer" class="hidden max-w-3xl mx-auto">
+            <div class="bg-gradient-to-br from-indigo-600 to-indigo-800 rounded-2xl p-5 sm:p-6 text-white shadow-lg shadow-indigo-100 mb-6 flex items-center justify-between gap-4">
+                <div>
+                    <span class="inline-flex items-center gap-1.5 bg-white/15 px-2.5 py-1 rounded-full text-xs font-medium mb-2">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span id="bannerShopName">Mishra Cyber Cafe</span> — Counter QR
+                    </span>
+                    <h2 class="text-xl sm:text-2xl font-bold">Seedha File Upload Karein</h2>
+                    <p class="text-indigo-100 text-xs sm:text-sm mt-1">WhatsApp save karne ki zaroorat nahi — photo/PDF ya ID card bhejein aur turant Token Number lein.</p>
+                </div>
+                <div class="hidden sm:flex w-14 h-14 bg-white/10 rounded-2xl items-center justify-center shrink-0 border border-white/20">
+                    <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                </div>
+            </div>
+
+            <!-- Token Confirmation Card -->
+            <div id="tokenConfirmation" class="hidden bg-emerald-50 border border-emerald-200 rounded-2xl p-6 mb-6 text-center shadow-sm">
+                <div class="w-14 h-14 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-3">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                </div>
+                <p class="text-sm font-semibold text-emerald-800">Aapka Print Order Queue mein add ho gaya hai!</p>
+                <div class="my-3">
+                    <span class="text-xs uppercase tracking-wider text-emerald-700 font-bold">Aapka Token Number</span>
+                    <div id="confirmedTokenNo" class="text-5xl font-extrabold text-emerald-900 mt-1">#101</div>
+                </div>
+                <div class="inline-flex flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-white px-4 py-2 rounded-xl border border-emerald-200 text-xs sm:text-sm text-slate-700 mb-5">
+                    <span>Naam: <strong id="confirmedName" class="text-slate-900">Guest</strong></span>
+                    <span class="text-slate-300">|</span>
+                    <span>Total Bill: <strong id="confirmedBill" class="text-emerald-700">₹0</strong></span>
+                </div>
+
+                <div class="max-w-xs mx-auto bg-white rounded-2xl border border-emerald-200 p-4 mb-5 shadow-sm">
+                    <p class="text-xs font-bold text-slate-700 mb-2">UPI se Turant Pay Karein (<span id="confirmedUpiAmount" class="text-emerald-700">₹0</span>)</p>
+                    <div id="confirmedUpiQrBox" class="w-40 h-40 mx-auto flex items-center justify-center bg-white p-1 rounded-xl border border-slate-100"></div>
+                    <p id="confirmedUpiIdText" class="text-[11px] font-mono text-slate-500 mt-2">mishracybercafe@upi</p>
+                </div>
+
+                <div class="flex flex-wrap justify-center gap-3">
+                    <button type="button" onclick="resetCustomerForm()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl transition">
+                        Ek Aur Order Bhejein
+                    </button>
+                    <button type="button" onclick="switchTab('shopkeeper')" class="px-5 py-2.5 bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-100 text-sm font-semibold rounded-xl transition">
+                        Counter Queue Dekhein →
+                    </button>
+                </div>
+            </div>
+
+            <!-- Order Form Card -->
+            <form id="printOrderForm" onsubmit="submitOrder(event)" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="p-4 sm:p-5 bg-slate-50 border-b border-slate-200">
+                    <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2.5">Print Mode Chunein</label>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <button type="button" id="modeNormalBtn" onclick="setOrderMode('normal')"
+                            class="flex items-center justify-center gap-2 p-3 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-700 font-bold text-xs sm:text-sm transition">
+                            <span>Normal Print (Photo/PDF)</span>
+                        </button>
+                        <button type="button" id="modeIdCardBtn" onclick="setOrderMode('idcard')"
+                            class="flex items-center justify-center gap-2 p-3 rounded-xl border-2 border-slate-200 bg-white text-slate-600 hover:border-slate-300 font-bold text-xs sm:text-sm transition">
+                            <span>ID Card Mode (Front + Back A4)</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="p-5 sm:p-6 space-y-5">
+                    <div>
+                        <label for="customerName" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                            Customer Name <span class="text-slate-400 font-normal">(Naam dalein)</span>
+                        </label>
+                        <input type="text" id="customerName" placeholder="e.g., Rahul Kumar, Anjali (khali chhodne par 'Guest')"
+                            class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none text-sm transition">
+                    </div>
+
+                    <!-- NORMAL PRINT SECTION -->
+                    <div id="normalUploadSection" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-1.5">File Upload Karein (Image / PDF)</label>
+                            <label class="flex flex-col items-center justify-center w-full min-h-[136px] border-2 border-dashed border-slate-300 rounded-xl cursor-pointer bg-slate-50 hover:bg-indigo-50/40 hover:border-indigo-400 transition p-4">
+                                <div id="normalUploadPrompt" class="text-center">
+                                    <svg class="w-8 h-8 text-slate-400 mx-auto mb-2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+                                    <p class="text-sm text-slate-700 font-semibold">Tap karke photo ya PDF select karein</p>
+                                    <p class="text-xs text-slate-400 mt-1">Auto-compress enabled • Fast local upload</p>
+                                </div>
+                                <div id="normalUploadPreviewWrap" class="hidden w-full flex flex-col items-center gap-2">
+                                    <img id="normalImgPreview" class="hidden max-h-44 rounded-lg border border-slate-200 shadow-sm object-contain bg-white" alt="Uploaded Preview">
+                                    <div id="normalPdfBadge" class="hidden flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-200 rounded-xl shadow-sm">
+                                        <span class="px-2 py-0.5 bg-rose-100 text-rose-700 text-[10px] font-extrabold rounded">PDF</span>
+                                        <span id="normalPdfName" class="text-xs font-bold text-slate-700 truncate max-w-[220px]"></span>
+                                    </div>
+                                    <p id="normalFileNameLabel" class="text-xs font-semibold text-indigo-700"></p>
+                                </div>
+                                <input id="normalFileInput" type="file" class="hidden" accept="image/*,.pdf" onchange="handleNormalFile(event)">
+                            </label>
+                        </div>
+
+                        <div class="flex items-center justify-between bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                            <div>
+                                <p class="text-sm font-semibold text-slate-700">Number of Pages</p>
+                                <p class="text-xs text-slate-500">Document mein kul kitne pages hain</p>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="adjustStepper('pageCount', -1)" class="w-9 h-9 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 font-bold text-slate-700 flex items-center justify-center">-</button>
+                                <input type="number" id="pageCount" value="1" min="1" max="500" oninput="updateEstimate()" class="w-14 text-center font-bold text-slate-900 bg-transparent outline-none">
+                                <button type="button" onclick="adjustStepper('pageCount', 1)" class="w-9 h-9 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 font-bold text-slate-700 flex items-center justify-center">+</button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-2">Print Side</label>
+                            <div class="grid grid-cols-2 gap-3">
+                                <button type="button" id="sideSingleBtn" onclick="setPrintSide('single')"
+                                    class="p-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-800 text-xs sm:text-sm font-bold transition">
+                                    Single-Side
+                                </button>
+                                <button type="button" id="sideBothBtn" onclick="setPrintSide('both')"
+                                    class="p-2.5 rounded-xl border-2 border-slate-200 bg-white text-slate-700 text-xs sm:text-sm font-bold hover:border-slate-300 transition">
+                                    Both-Side (Back-to-Back)
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ID CARD MODE SECTION -->
+                    <div id="idCardUploadSection" class="hidden space-y-5">
+                        <div class="bg-indigo-50 border border-indigo-100 rounded-xl p-3.5 text-xs text-indigo-900">
+                            <strong>Auto A4 Layout:</strong> Front aur Back photo upload karein — dono ek A4 sheet par upar-neeche barabar size mein align ho jayengi.
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
+                            <div class="space-y-3">
+                                <label class="flex items-center gap-3 p-4 border-2 border-dashed border-slate-300 rounded-xl cursor-pointer bg-slate-50 hover:border-indigo-400 transition">
+                                    <div class="w-10 h-10 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0 font-bold text-xs">1</div>
+                                    <div class="flex-1 min-w-0">
+                                        <p class="text-xs font-bold text-slate-800">Front Side Photo</p>
+                                        <p id="frontStatusText" class="text-[11px] text-slate-500 truncate">Tap karke Front photo select karein</p>
+                                    </div>
+                                    <input id="idFrontInput" type="file" accept="image/*" class="hidden" onchange="handleIdCardFile(event, 'front')">
+                                </label>
+
+                                <label class="flex items-center gap-3 p-4 border-2 border-dashed border-slate-300 rounded-xl cursor-pointer bg-slate-50 hover:border-indigo-400 transition">
+                                    <div class="w-10 h-10 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0 font-bold text-xs">2</div>
+                                    <div class="flex-1 min-w-0">
+                                        <p class="text-xs font-bold text-slate-800">Back Side Photo</p>
+                                        <p id="backStatusText" class="text-[11px] text-slate-500 truncate">Tap karke Back photo select karein</p>
+                                    </div>
+                                    <input id="idBackInput" type="file" accept="image/*" class="hidden" onchange="handleIdCardFile(event, 'back')">
+                                </label>
+
+                                <div class="text-xs text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-200 flex items-center justify-between">
+                                    <span>ID Card Rate (per sheet):</span>
+                                    <strong id="idCardRateHint" class="text-indigo-700 font-bold">₹10</strong>
+                                </div>
+                            </div>
+
+                            <div class="bg-slate-200/70 p-4 rounded-xl border border-slate-300 flex flex-col items-center">
+                                <span class="text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-2">Live Miniature A4 Preview</span>
+                                <div id="miniA4Sheet" class="a4-sheet w-full max-w-[205px] bg-white shadow-md border border-slate-300 rounded-sm p-4 flex flex-col items-center justify-center gap-4 grayscale">
+                                    <div class="w-full h-24 border border-dashed border-slate-300 rounded bg-slate-50 flex items-center justify-center overflow-hidden">
+                                        <img id="liveA4FrontImg" class="hidden w-full h-full object-contain p-0.5" alt="Front ID Preview">
+                                        <span id="liveA4FrontText" class="text-[10px] font-bold text-slate-400">FRONT SIDE</span>
+                                    </div>
+                                    <div class="w-full border-t border-dashed border-slate-200"></div>
+                                    <div class="w-full h-24 border border-dashed border-slate-300 rounded bg-slate-50 flex items-center justify-center overflow-hidden">
+                                        <img id="liveA4BackImg" class="hidden w-full h-full object-contain p-0.5" alt="Back ID Preview">
+                                        <span id="liveA4BackText" class="text-[10px] font-bold text-slate-400">BACK SIDE</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Shared Controls: Print Type & Copies -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-2">Print Type</label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button type="button" id="typeBwBtn" onclick="setPrintType('bw')"
+                                    class="p-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-800 text-left transition">
+                                    <div class="text-xs font-bold">B&W</div>
+                                    <div id="bwRateHint" class="text-[11px] text-indigo-600">₹2 / page</div>
+                                </button>
+                                <button type="button" id="typeColorBtn" onclick="setPrintType('color')"
+                                    class="p-2.5 rounded-xl border-2 border-slate-200 bg-white text-slate-700 text-left hover:border-slate-300 transition">
+                                    <div class="text-xs font-bold">Color</div>
+                                    <div id="colorRateHint" class="text-[11px] text-slate-500">₹10 / page</div>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-200">
+                            <div>
+                                <p class="text-sm font-semibold text-slate-700">Copies</p>
+                                <p class="text-[11px] text-slate-500">Kitne sets chahiye</p>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="adjustStepper('copyCount', -1)" class="w-9 h-9 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 font-bold text-slate-700 flex items-center justify-center">-</button>
+                                <input type="number" id="copyCount" value="1" min="1" max="100" oninput="updateEstimate()" class="w-12 text-center font-bold text-slate-900 bg-transparent outline-none">
+                                <button type="button" onclick="adjustStepper('copyCount', 1)" class="w-9 h-9 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 font-bold text-slate-700 flex items-center justify-center">+</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-900 text-white rounded-xl p-4 flex items-center justify-between">
+                        <div>
+                            <p class="text-xs text-slate-400">Live Estimated Bill</p>
+                            <p id="billBreakdown" class="text-[11px] text-slate-300 mt-0.5">1 page × 1 copy • B&W • Single-Side</p>
+                        </div>
+                        <div id="estimatedBill" class="text-2xl font-extrabold text-emerald-400">₹2</div>
+                    </div>
+
+                    <button type="submit" id="submitOrderBtn" class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-bold rounded-xl shadow-md shadow-indigo-200 transition text-sm sm:text-base">
+                        Order Submit Karein
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <!-- ============================================== -->
+        <!-- TAB 2: DUKAANDAR DASHBOARD (COUNTER VIEW)      -->
+        <!-- ============================================== -->
+        <section id="viewShopkeeper" class="space-y-6">
+
+            <!-- Top Stats Row -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" d="M12 6v6l4 2"/></svg>
+                    </div>
+                    <div>
+                        <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Pending Orders</p>
+                        <p id="statPending" class="text-2xl font-extrabold text-slate-900 mt-0.5">0</p>
+                    </div>
+                </div>
+                <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    </div>
+                    <div>
+                        <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Done Today</p>
+                        <p id="statCompleted" class="text-2xl font-extrabold text-slate-900 mt-0.5">0</p>
+                    </div>
+                </div>
+                <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+                    </div>
+                    <div>
+                        <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Earnings (₹)</p>
+                        <p id="statEarnings" class="text-2xl font-extrabold text-indigo-700 mt-0.5">₹0</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Owner Shop QR & Counter Poster Panel -->
+            <div class="bg-white rounded-2xl border-2 border-indigo-100 shadow-sm overflow-hidden">
+                <div class="px-5 py-4 bg-gradient-to-r from-indigo-50 via-white to-emerald-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="px-2 py-0.5 bg-indigo-600 text-white text-[10px] font-extrabold rounded uppercase tracking-wider">Offline Ready</span>
+                            <h2 class="text-base sm:text-lg font-extrabold text-slate-900">Owner Shop QR Code & Counter Poster</h2>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-0.5">Counter par chipkane ke liye dono QR codes browser mein offline generate hote hain.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="openShopPosterModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm transition">
+                            <span>Print A4 Poster</span>
+                        </button>
+                        <button type="button" onclick="downloadUploadQrPng()" class="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold transition">
+                            <span>Download QR (PNG)</span>
+                        </button>
+                        <button type="button" onclick="openSettingsModal()" class="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition">
+                            <span id="editBtnLabel">Edit Shop / Sell Link</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="p-5 grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div class="bg-slate-50 rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row items-center gap-4">
+                        <div class="bg-white p-2.5 rounded-xl border border-slate-200 shadow-sm shrink-0">
+                            <div id="ownerUploadQrBox" class="w-36 h-36 flex items-center justify-center"></div>
+                        </div>
+                        <div class="flex-1 min-w-0 w-full text-center sm:text-left">
+                            <span class="inline-block px-2 py-0.5 bg-indigo-100 text-indigo-700 text-[10px] font-extrabold rounded uppercase mb-1">1. File Upload QR</span>
+                            <h3 class="font-bold text-slate-900 text-sm">Customer File Upload QR</h3>
+                            <p class="text-xs text-slate-500 mt-0.5 mb-2.5">Customer ise scan karke seedha upload form khol sakte hain.</p>
+                            <div class="flex items-center gap-1.5">
+                                <input type="text" id="inlineUploadUrlInput" placeholder="https://your-link.com/?mode=customer"
+                                    onchange="updateCustomUrlInline(this.value)"
+                                    class="flex-1 min-w-0 px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-[11px] font-mono text-slate-700 focus:border-indigo-500 outline-none">
+                                <button type="button" onclick="copyUploadUrl()" class="px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg text-[11px] font-bold shrink-0 transition">
+                                    Copy
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-50 rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row items-center gap-4">
+                        <div class="bg-white p-2.5 rounded-xl border border-slate-200 shadow-sm shrink-0">
+                            <div id="ownerUpiQrBox" class="w-36 h-36 flex items-center justify-center"></div>
+                        </div>
+                        <div class="flex-1 min-w-0 w-full text-center sm:text-left">
+                            <span class="inline-block px-2 py-0.5 bg-emerald-100 text-emerald-700 text-[10px] font-extrabold rounded uppercase mb-1">2. Payment QR</span>
+                            <h3 class="font-bold text-slate-900 text-sm">Owner UPI Payment QR</h3>
+                            <p class="text-xs text-slate-500 mt-0.5">Kisi bhi UPI app (GPay, PhonePe, Paytm) se payment lein.</p>
+                            <div class="mt-2.5 bg-white px-3 py-2 rounded-lg border border-slate-200">
+                                <div class="text-[11px] text-slate-500">Shop: <strong id="panelShopName" class="text-slate-800">Mishra Cyber Cafe</strong></div>
+                                <div class="text-xs font-mono font-bold text-emerald-700 truncate mt-0.5" id="panelUpiId">mishracybercafe@upi</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Toolbar -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm">
+                <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl w-full sm:w-auto">
+                    <button type="button" id="filterAll" onclick="setFilter('all')" class="flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-indigo-700 shadow-sm transition">All</button>
+                    <button type="button" id="filterPending" onclick="setFilter('pending')" class="flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">Pending</button>
+                    <button type="button" id="filterDone" onclick="setFilter('done')" class="flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">Done</button>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="openSettingsModal()" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition">
+                        <span>Shop & Rates Settings</span>
+                    </button>
+                    <button type="button" onclick="clearCompletedOrders()" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold transition">
+                        <span>Clear Completed Files</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Queue Table -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                <th class="py-3.5 px-4">Token #</th>
+                                <th class="py-3.5 px-4">Customer Name</th>
+                                <th class="py-3.5 px-4">Type & Specs</th>
+                                <th class="py-3.5 px-4">Bill (₹)</th>
+                                <th class="py-3.5 px-4">Status</th>
+                                <th class="py-3.5 px-4 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="queueTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+                    </table>
+                </div>
+                <div id="emptyQueueState" class="hidden py-14 text-center">
+                    <h3 class="font-bold text-slate-700">Is filter mein koi order nahi hai</h3>
+                    <p class="text-xs text-slate-500 mt-1">Customer Upload tab se naya print order add karein.</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ============================================== -->
+    <!-- SHOP & RATES SETTINGS + SELL LINK MODAL        -->
+    <!-- ============================================== -->
+    <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[92vh] flex flex-col overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <h3 class="font-bold text-slate-900 text-base">Shop & Rates Settings</h3>
+                <button type="button" onclick="closeSettingsModal()" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200 transition">✕</button>
+            </div>
+            <div class="p-5 space-y-4 overflow-y-auto">
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label for="setShopName" class="block text-xs font-bold text-slate-600">Shop Name (Dukaan ka Naam)</label>
+                        <span id="shopNameLockHint" class="hidden text-[10px] font-bold text-amber-600">Registered (Locked)</span>
+                    </div>
+                    <input type="text" id="setShopName" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm font-semibold outline-none focus:border-indigo-500 disabled:bg-slate-100 disabled:text-slate-500">
+                </div>
+                <div>
+                    <label for="setUpiId" class="block text-xs font-bold text-slate-600 mb-1">Owner UPI ID (Payment ke liye)</label>
+                    <input type="text" id="setUpiId" placeholder="e.g., mishracybercafe@okaxis" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm font-mono font-semibold outline-none focus:border-indigo-500">
+                </div>
+                <div>
+                    <label for="setCustomUrl" class="block text-xs font-bold text-slate-600 mb-1">Custom Upload URL (Optional — Hosted Link)</label>
+                    <input type="text" id="setCustomUrl" placeholder="Khali chhodne par current page URL use hoga" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-xs font-mono outline-none focus:border-indigo-500">
+                </div>
+                <div class="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+                    <div>
+                        <label for="setRateBw" class="block text-xs font-bold text-slate-600 mb-1">B&W Single (₹/pg)</label>
+                        <input type="number" id="setRateBw" min="1" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-bold outline-none focus:border-indigo-500">
+                    </div>
+                    <div>
+                        <label for="setRateBwBoth" class="block text-xs font-bold text-slate-600 mb-1">B&W Both-Side (₹/sheet)</label>
+                        <input type="number" id="setRateBwBoth" min="1" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-bold outline-none focus:border-indigo-500">
+                    </div>
+                    <div>
+                        <label for="setRateColor" class="block text-xs font-bold text-slate-600 mb-1">Color Single (₹/pg)</label>
+                        <input type="number" id="setRateColor" min="1" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-bold outline-none focus:border-indigo-500">
+                    </div>
+                    <div>
+                        <label for="setRateIdCard" class="block text-xs font-bold text-slate-600 mb-1">ID Card A4 Rate (₹)</label>
+                        <input type="number" id="setRateIdCard" min="1" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-bold outline-none focus:border-indigo-500">
+                    </div>
+                </div>
+
+                <!-- SELLER-ONLY RESELLER LINK & KEY GENERATOR -->
+                <div id="resellerPanel" class="mt-4 pt-4 border-t-2 border-dashed border-indigo-200 bg-indigo-50/70 p-3.5 rounded-xl space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-extrabold text-indigo-800 uppercase tracking-wider">Reseller: Client Link & Key</span>
+                        <span class="text-[10px] font-bold bg-indigo-600 text-white px-2 py-0.5 rounded">Seller Only</span>
+                    </div>
+                    <p class="text-[11px] text-slate-600">Upar client ka Shop Name, UPI aur Rates dalein, phir <strong>Copy Link</strong> ya <strong>WhatsApp Msg</strong> dabayein. Link mein auto-activation key judi hogi:</p>
+                    <div class="flex gap-2">
+                        <input type="text" id="generatedClientLink" readonly placeholder="Click 'Copy Link' to generate..."
+                            class="flex-1 min-w-0 px-2.5 py-1.5 bg-white border border-indigo-200 rounded-lg text-[11px] font-mono text-slate-700 outline-none">
+                        <button type="button" onclick="generateAndCopyClientLink()"
+                            class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg shrink-0 transition">
+                            Copy Link
+                        </button>
+                    </div>
+                    <div id="generatedKeyDisplay" class="hidden text-[11px] font-mono font-bold text-emerald-700 bg-white px-2.5 py-1.5 rounded-lg border border-emerald-200"></div>
+                    <button type="button" id="btnCopyWaMsg" onclick="copyClientWhatsAppMessage()"
+                        class="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg transition">
+                        Copy Ready WhatsApp Message
+                    </button>
+                </div>
+            </div>
+            <div class="px-5 py-4 border-t border-slate-200 flex justify-end gap-2 bg-slate-50">
+                <button type="button" onclick="closeSettingsModal()" class="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-200 rounded-xl transition">Cancel</button>
+                <button type="button" onclick="saveSettingsFromModal()" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition">Save & Update QRs</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Order UPI Payment QR Modal -->
+    <div id="upiModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden text-center">
+            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <h3 id="upiModalTitle" class="font-bold text-slate-900 text-sm">UPI Payment QR</h3>
+                <button type="button" onclick="closeUpiModal()" class="p-1 rounded-lg text-slate-500 hover:bg-slate-200">✕</button>
+            </div>
+            <div class="p-6">
+                <p id="upiModalCustomer" class="text-xs font-semibold text-slate-500 mb-1">Customer</p>
+                <div id="upiModalAmount" class="text-3xl font-extrabold text-emerald-700 mb-4">₹0</div>
+                <div id="upiModalQrBox" class="w-52 h-52 mx-auto bg-white p-2 rounded-2xl border-2 border-emerald-100 shadow-sm flex items-center justify-center"></div>
+                <p id="upiModalId" class="text-xs font-mono font-bold text-slate-600 mt-3">mishracybercafe@upi</p>
+                <p class="text-[11px] text-slate-400 mt-1">GPay, PhonePe, Paytm ya kisi bhi UPI app se scan karein</p>
+            </div>
+            <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50">
+                <button type="button" onclick="closeUpiModal()" class="w-full py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition">Band Karein</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Print Preview Modal (NOTE: NO 'no-print' here so A4 printing works cleanly) -->
+    <div id="previewModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[94vh] flex flex-col overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50 no-print">
+                <div>
+                    <h3 id="modalTitle" class="font-bold text-slate-900 text-base">Print Preview</h3>
+                    <p id="modalSubtitle" class="text-xs text-slate-500">A4 Printable Layout</p>
+                </div>
+                <button type="button" onclick="closePreviewModal()" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200 transition">✕</button>
+            </div>
+            <div id="previewModalScroll" class="flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-200/70 flex justify-center">
+                <div id="printableArea" class="a4-sheet bg-white w-full max-w-[440px] shadow-md border border-slate-300 rounded-sm p-6 flex flex-col items-center justify-center"></div>
+            </div>
+            <div class="px-5 py-4 border-t border-slate-200 flex items-center justify-between bg-white no-print">
+                <button type="button" onclick="closePreviewModal()" class="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition">Band Karein</button>
+                <button type="button" onclick="window.print()" class="inline-flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-xl shadow-md shadow-indigo-200 transition">
+                    <span>Print Karein (A4)</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ====================================================================== -->
+    <!-- OFFLINE PURE-JS QR CODE GENERATOR (ISO/IEC 18004, EC-M, Versions 1-10) -->
+    <!-- ====================================================================== -->
+    <script>
+        const PureQR = (function () {
+            const EXP = new Uint8Array(512);
+            const LOG = new Uint8Array(256);
+            let x = 1;
+            for (let i = 0; i < 255; i++) {
+                EXP[i] = x;
+                LOG[x] = i;
+                x <<= 1;
+                if (x & 0x100) x ^= 0x11d;
+            }
+            for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+
+            const gfMul = (a, b) => (a === 0 || b === 0) ? 0 : EXP[LOG[a] + LOG[b]];
+
+            function rsGeneratorPoly(ecLen) {
+                let poly = [1];
+                for (let i = 0; i < ecLen; i++) {
+                    const next = new Array(poly.length + 1).fill(0);
+                    for (let j = 0; j < poly.length; j++) {
+                        next[j] ^= poly[j];
+                        next[j + 1] ^= gfMul(poly[j], EXP[i]);
+                    }
+                    poly = next;
+                }
+                return poly;
+            }
+
+            function rsEncode(data, ecLen) {
+                const gen = rsGeneratorPoly(ecLen);
+                const msg = new Uint8Array(data.length + ecLen);
+                msg.set(data);
+                for (let i = 0; i < data.length; i++) {
+                    const coef = msg[i];
+                    if (coef !== 0) {
+                        for (let j = 1; j < gen.length; j++) msg[i + j] ^= gfMul(gen[j], coef);
+                    }
+                }
+                return msg.slice(data.length);
+            }
+
+            const VERSIONS_M = {
+                1:  [26,  10, [[1, 16]]],
+                2:  [44,  16, [[1, 28]]],
+                3:  [70,  26, [[1, 44]]],
+                4:  [100, 18, [[2, 32]]],
+                5:  [134, 24, [[2, 43]]],
+                6:  [172, 16, [[4, 27]]],
+                7:  [196, 18, [[4, 31]]],
+                8:  [242, 22, [[2, 38], [2, 39]]],
+                9:  [292, 22, [[3, 36], [2, 37]]],
+                10: [346, 26, [[4, 43], [1, 44]]]
+            };
+
+            const ALIGN_POS = {
+                1: [], 2: [6, 18], 3: [6, 22], 4: [6, 26], 5: [6, 30],
+                6: [6, 34], 7: [6, 22, 38], 8: [6, 24, 42], 9: [6, 26, 46], 10: [6, 28, 50]
+            };
+
+            function getVersion(byteLen) {
+                for (let v = 1; v <= 10; v++) {
+                    const totalData = VERSIONS_M[v][2].reduce((s, g) => s + g[0] * g[1], 0);
+                    const countBits = v <= 9 ? 8 : 16;
+                    if (byteLen <= Math.floor((totalData * 8 - 4 - countBits) / 8)) return v;
+                }
+                return 10;
+            }
+
+            function encodeMatrix(text) {
+                const bytes = new TextEncoder().encode(text || 'CyberQueue');
+                const ver = getVersion(bytes.length);
+                const [, ecPerBlock, groups] = VERSIONS_M[ver];
+                const totalData = groups.reduce((s, g) => s + g[0] * g[1], 0);
+
+                const bits = [];
+                const pushBits = (val, len) => {
+                    for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1);
+                };
+
+                pushBits(0b0100, 4);
+                const countBits = ver <= 9 ? 8 : 16;
+                const safeLen = Math.min(bytes.length, Math.floor((totalData * 8 - 4 - countBits) / 8));
+                pushBits(safeLen, countBits);
+                for (let i = 0; i < safeLen; i++) pushBits(bytes[i], 8);
+
+                pushBits(0, Math.min(4, totalData * 8 - bits.length));
+                while (bits.length % 8 !== 0) bits.push(0);
+
+                const dataBytes = [];
+                for (let i = 0; i < bits.length; i += 8) {
+                    let b = 0;
+                    for (let j = 0; j < 8; j++) b = (b << 1) | bits[i + j];
+                    dataBytes.push(b);
+                }
+                let padToggle = 0;
+                while (dataBytes.length < totalData) dataBytes.push(padToggle++ % 2 === 0 ? 0xec : 0x11);
+
+                const dataBlocks = [], ecBlocks = [];
+                let offset = 0;
+                for (const [count, dc] of groups) {
+                    for (let i = 0; i < count; i++) {
+                        const block = dataBytes.slice(offset, offset + dc);
+                        offset += dc;
+                        dataBlocks.push(block);
+                        ecBlocks.push(rsEncode(block, ecPerBlock));
+                    }
+                }
+
+                const finalCodewords = [];
+                const maxDataLen = Math.max(...dataBlocks.map(b => b.length));
+                for (let i = 0; i < maxDataLen; i++) for (const b of dataBlocks) if (i < b.length) finalCodewords.push(b[i]);
+                for (let i = 0; i < ecPerBlock; i++) for (const b of ecBlocks) finalCodewords.push(b[i]);
+
+                const size = ver * 4 + 17;
+                const mat = Array.from({ length: size }, () => new Int8Array(size));
+                const isFunc = Array.from({ length: size }, () => new Uint8Array(size));
+
+                function setFunc(r, c, val) {
+                    if (r >= 0 && r < size && c >= 0 && c < size) {
+                        mat[r][c] = val ? 1 : 0;
+                        isFunc[r][c] = 1;
+                    }
+                }
+
+                function drawFinder(r0, c0) {
+                    for (let dr = -1; dr <= 7; dr++) {
+                        for (let dc = -1; dc <= 7; dc++) {
+                            const inOuter = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
+                            const inRing = dr === 0 || dr === 6 || dc === 0 || dc === 6;
+                            const inCore = dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4;
+                            setFunc(r0 + dr, c0 + dc, inOuter && (inRing || inCore));
+                        }
+                    }
+                }
+                drawFinder(0, 0);
+                drawFinder(0, size - 7);
+                drawFinder(size - 7, 0);
+
+                for (let i = 8; i < size - 8; i++) {
+                    setFunc(6, i, i % 2 === 0);
+                    setFunc(i, 6, i % 2 === 0);
+                }
+
+                for (const r of ALIGN_POS[ver]) {
+                    for (const c of ALIGN_POS[ver]) {
+                        if (isFunc[r][c]) continue;
+                        for (let dr = -2; dr <= 2; dr++) {
+                            for (let dc = -2; dc <= 2; dc++) {
+                                setFunc(r + dr, c + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1);
+                            }
+                        }
+                    }
+                }
+
+                setFunc(size - 8, 8, 1);
+                for (let i = 0; i < 9; i++) if (i !== 6) { setFunc(8, i, 0); setFunc(i, 8, 0); }
+                for (let i = 0; i < 8; i++) { setFunc(8, size - 1 - i, 0); setFunc(size - 1 - i, 8, 0); }
+
+                if (ver >= 7) {
+                    let remV = ver;
+                    for (let i = 0; i < 12; i++) remV = (remV << 1) ^ ((remV >>> 11) * 0x1f25);
+                    const vBits = (ver << 12) | remV;
+                    for (let i = 0; i < 18; i++) {
+                        const bit = (vBits >>> i) & 1;
+                        setFunc(size - 11 + (i % 3), Math.floor(i / 3), bit);
+                        setFunc(Math.floor(i / 3), size - 11 + (i % 3), bit);
+                    }
+                }
+
+                const allBits = [];
+                for (const cw of finalCodewords) for (let i = 7; i >= 0; i--) allBits.push((cw >>> i) & 1);
+                let bitIdx = 0;
+                for (let right = size - 1; right >= 1; right -= 2) {
+                    if (right === 6) right = 5;
+                    const upward = ((right + 1) & 2) === 0;
+                    for (let v = 0; v < size; v++) {
+                        const r = upward ? (size - 1 - v) : v;
+                        for (let j = 0; j < 2; j++) {
+                            const c = right - j;
+                            if (!isFunc[r][c]) {
+                                const bit = bitIdx < allBits.length ? allBits[bitIdx++] : 0;
+                                mat[r][c] = bit ^ (((r + c) % 2 === 0) ? 1 : 0);
+                            }
+                        }
+                    }
+                }
+
+                const fmt = 0x5412;
+                for (let i = 0; i <= 5; i++) mat[8][i] = (fmt >>> (14 - i)) & 1;
+                mat[8][7] = (fmt >>> 8) & 1;
+                mat[8][8] = (fmt >>> 7) & 1;
+                mat[7][8] = (fmt >>> 6) & 1;
+                for (let i = 9; i < 15; i++) mat[14 - i][8] = (fmt >>> (14 - i)) & 1;
+                for (let i = 0; i < 8; i++) mat[8][size - 1 - i] = (fmt >>> i) & 1;
+                for (let i = 8; i < 15; i++) mat[size - 15 + i][8] = (fmt >>> i) & 1;
+
+                return mat;
+            }
+
+            function toSVG(text, sizePx = 160) {
+                const mat = encodeMatrix(text);
+                const n = mat.length, quiet = 4, total = n + quiet * 2;
+                let path = '';
+                for (let r = 0; r < n; r++) {
+                    for (let c = 0; c < n; c++) if (mat[r][c]) path += `M${c + quiet},${r + quiet}h1v1h-1z`;
+                }
+                return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" width="${sizePx}" height="${sizePx}" class="w-full h-full block" shape-rendering="crispEdges"><rect width="${total}" height="${total}" fill="#ffffff"/><path d="${path}" fill="#0f172a"/></svg>`;
+            }
+
+            function toPNGDataURL(text, sizePx = 512) {
+                const mat = encodeMatrix(text);
+                const n = mat.length, quiet = 4, total = n + quiet * 2;
+                const scale = Math.max(2, Math.floor(sizePx / total));
+                const canvas = document.createElement('canvas');
+                canvas.width = total * scale;
+                canvas.height = total * scale;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = '#0f172a';
+                for (let r = 0; r < n; r++) {
+                    for (let c = 0; c < n; c++) if (mat[r][c]) ctx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
+                }
+                return canvas.toDataURL('image/png');
+            }
+
+            return { toSVG, toPNGDataURL };
+        })();
+    </script>
+
+    <!-- ====================================================================== -->
+    <!-- MAIN APP LOGIC + SELLER PIN LOCK + CLIENT AUTO-BRANDING & LICENSE KEY  -->
+    <!-- ====================================================================== -->
+    <script>
+        // ===== SELLER SETTINGS (Apna PIN aur Secret badal sakte hain) =====
+        const SELLER_PIN  = '2026';                  // Aapka Admin Login PIN
+        const SECRET_SALT = 'MISHRA-CQ-2026-SECRET'; // License Key formula secret
+
+        const STORAGE_CONFIG_KEY  = 'cyberqueue_config_v1';
+        const STORAGE_ORDERS_KEY  = 'cyberqueue_orders_v1';
+        const STORAGE_TOKEN_KEY   = 'cyberqueue_token_v1';
+        const STORAGE_LICENSE_KEY = 'cyberqueue_license_v1';
+        const STORAGE_SELLER_KEY  = 'cyberqueue_seller_v1';
+
+        const DEFAULT_CONFIG = {
+            shopName: 'Mishra Cyber Cafe',
+            upiId: 'mishracybercafe@upi',
+            customUrl: '',
+            rateBw: 2,
+            rateBwBoth: 3,
+            rateColor: 10,
+            rateIdCard: 10
+        };
+
+        let shopConfig = loadConfig();
+        let orders = loadOrders();
+        let nextTokenNo = parseInt(localStorage.getItem(STORAGE_TOKEN_KEY) || '101', 10);
+        let currentFilter = 'all';
+        let forceLocked = false;
+
+        let orderMode = 'normal';
+        let printType = 'bw';
+        let printSide = 'single';
+        let normalFileData = null;
+        let idFrontDataUrl = null;
+        let idBackDataUrl = null;
+
+        // --- License Key & Seller PIN Engine ---
+        function computeLicenseKey(shopName) {
+            const clean = String(shopName || '').trim().toLowerCase().replace(/\s+/g, ' ');
+            const str = clean + '|' + SECRET_SALT;
+            let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+            for (let i = 0; i < str.length; i++) {
+                const ch = str.charCodeAt(i);
+                h1 = Math.imul(h1 ^ ch, 2654435761);
+                h2 = Math.imul(h2 ^ ch, 1597334677);
+            }
+            h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+            h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+            const hex1 = (h1 >>> 0).toString(16).toUpperCase().padStart(8, '0').slice(0, 4);
+            const hex2 = (h2 >>> 0).toString(16).toUpperCase().padStart(8, '0').slice(0, 4);
+            return `CQ-${hex1}-${hex2}`;
+        }
+
+        function isSellerMode() {
+            return localStorage.getItem(STORAGE_SELLER_KEY) === '1';
+        }
+
+        function isAppActivated() {
+            if (forceLocked) return false;
+            const params = new URLSearchParams(window.location.search);
+
+            if (params.get('mode') === 'customer') return true;
+            if (isSellerMode()) return true;
+
+            const urlKey = (params.get('key') || '').trim().toUpperCase();
+            if (urlKey && urlKey === computeLicenseKey(shopConfig.shopName)) {
+                localStorage.setItem(STORAGE_LICENSE_KEY, urlKey);
+                localStorage.removeItem(STORAGE_SELLER_KEY);
+                return true;
+            }
+
+            const savedKey = (localStorage.getItem(STORAGE_LICENSE_KEY) || '').trim().toUpperCase();
+            return savedKey === computeLicenseKey(shopConfig.shopName);
+        }
+
+        function togglePinVisibility() {
+            const inp = document.getElementById('sellerPinInput');
+            const btn = document.getElementById('pinToggleBtn');
+            if (inp.type === 'password') {
+                inp.type = 'text';
+                btn.textContent = 'Hide';
+            } else {
+                inp.type = 'password';
+                btn.textContent = 'Show';
+            }
+        }
+
+        function switchLockTab(tab) {
+            const sTab = document.getElementById('lockTabSeller');
+            const cTab = document.getElementById('lockTabClient');
+            const sPan = document.getElementById('lockPanelSeller');
+            const cPan = document.getElementById('lockPanelClient');
+            document.getElementById('pinErrorMsg').classList.add('hidden');
+            document.getElementById('actErrorMsg').classList.add('hidden');
+
+            if (tab === 'seller') {
+                sTab.className = 'py-2 rounded-lg text-xs font-bold transition bg-white text-indigo-700 shadow-sm';
+                cTab.className = 'py-2 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900';
+                sPan.classList.remove('hidden');
+                cPan.classList.add('hidden');
+                document.getElementById('sellerPinInput').focus();
+            } else {
+                cTab.className = 'py-2 rounded-lg text-xs font-bold transition bg-white text-emerald-700 shadow-sm';
+                sTab.className = 'py-2 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900';
+                cPan.classList.remove('hidden');
+                sPan.classList.add('hidden');
+                document.getElementById('actShopName').value = shopConfig.shopName || '';
+            }
+        }
+
+        function checkLicenseLock() {
+            const lockEl = document.getElementById('licenseLockScreen');
+            if (isAppActivated()) {
+                lockEl.classList.add('hidden');
+                lockEl.classList.remove('flex');
+            } else {
+                document.getElementById('sellerPinInput').value = '';
+                document.getElementById('actShopName').value = shopConfig.shopName || '';
+                lockEl.classList.remove('hidden');
+                lockEl.classList.add('flex');
+            }
+            updateStatusBadge();
+        }
+
+        function verifySellerPin() {
+            const entered = document.getElementById('sellerPinInput').value.trim();
+            const err = document.getElementById('pinErrorMsg');
+            if (entered === SELLER_PIN) {
+                localStorage.setItem(STORAGE_SELLER_KEY, '1');
+                forceLocked = false;
+                err.classList.add('hidden');
+                applyShopConfigUI();
+                checkLicenseLock();
+                showToast('Seller Mode unlock ho gaya!');
+            } else {
+                err.classList.remove('hidden');
+            }
+        }
+
+        function verifyManualActivation() {
+            const name = document.getElementById('actShopName').value.trim();
+            const key  = document.getElementById('actLicenseKey').value.trim().toUpperCase();
+            const err  = document.getElementById('actErrorMsg');
+            if (name && key === computeLicenseKey(name)) {
+                shopConfig.shopName = name;
+                saveConfig();
+                localStorage.setItem(STORAGE_LICENSE_KEY, key);
+                localStorage.removeItem(STORAGE_SELLER_KEY);
+                forceLocked = false;
+                err.classList.add('hidden');
+                applyShopConfigUI();
+                checkLicenseLock();
+                showToast('App activate ho gaya!');
+            } else {
+                err.classList.remove('hidden');
+            }
+        }
+
+        function lockApp() {
+            localStorage.removeItem(STORAGE_SELLER_KEY);
+            forceLocked = true;
+            switchLockTab('seller');
+            checkLicenseLock();
+        }
+
+        function updateStatusBadge() {
+            const badge = document.getElementById('syncStatusBadge');
+            const dot   = document.getElementById('syncDot');
+            const text  = document.getElementById('syncText');
+            const editLabel = document.getElementById('editBtnLabel');
+
+            if (isSellerMode()) {
+                badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-indigo-500';
+                text.textContent = 'Seller Mode';
+                if (editLabel) editLabel.textContent = 'Edit Shop / Sell Link';
+            } else {
+                badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+                text.textContent = 'Activated';
+                if (editLabel) editLabel.textContent = 'Edit UPI / Rates';
+            }
+        }
+
+        // --- Storage & Auto-Branding ---
+        function loadConfig() {
+            let cfg = { ...DEFAULT_CONFIG };
+            try {
+                const raw = localStorage.getItem(STORAGE_CONFIG_KEY);
+                if (raw) cfg = { ...cfg, ...JSON.parse(raw) };
+            } catch {}
+
+            const params = new URLSearchParams(window.location.search);
+            let updated = false;
+            if (params.get('shop'))   { cfg.shopName = params.get('shop'); updated = true; }
+            if (params.get('upi'))    { cfg.upiId = params.get('upi'); updated = true; }
+            if (params.get('bw'))     { cfg.rateBw = parseInt(params.get('bw'), 10) || cfg.rateBw; updated = true; }
+            if (params.get('bwboth')) { cfg.rateBwBoth = parseInt(params.get('bwboth'), 10) || cfg.rateBwBoth; updated = true; }
+            if (params.get('color'))  { cfg.rateColor = parseInt(params.get('color'), 10) || cfg.rateColor; updated = true; }
+            if (params.get('id'))     { cfg.rateIdCard = parseInt(params.get('id'), 10) || cfg.rateIdCard; updated = true; }
+
+            if (updated) localStorage.setItem(STORAGE_CONFIG_KEY, JSON.stringify(cfg));
+            return cfg;
+        }
+
+        const saveConfig = () => localStorage.setItem(STORAGE_CONFIG_KEY, JSON.stringify(shopConfig));
+
+        function loadOrders() {
+            try {
+                const raw = localStorage.getItem(STORAGE_ORDERS_KEY);
+                return raw ? JSON.parse(raw) : [];
+            } catch {
+                return [];
+            }
+        }
+
+        function saveOrders() {
+            try {
+                localStorage.setItem(STORAGE_ORDERS_KEY, JSON.stringify(orders));
+            } catch {
+                showToast('Storage full ho gaya! Completed orders clear karein.');
+            }
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMsg').textContent = msg;
+            toast.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toast.classList.add('hidden'), 3000);
+        }
+
+        function escapeHtml(str) {
+            return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        function getCleanBaseUrl() {
+            return window.location.href.split('#')[0].split('?')[0];
+        }
+
+        function getCustomerUploadUrl() {
+            if (shopConfig.customUrl && shopConfig.customUrl.trim()) return shopConfig.customUrl.trim();
+            const base = getCleanBaseUrl();
+            if (base.startsWith('http')) {
+                const p = new URLSearchParams();
+                p.set('mode', 'customer');
+                p.set('shop', shopConfig.shopName);
+                p.set('upi', shopConfig.upiId);
+                return `${base}?${p.toString()}`;
+            }
+            return 'https://pkmmishra01062000-creator.github.io/Cyberqueue/?mode=customer';
+        }
+
+        function buildUpiUri(amount = null, note = '') {
+            const pa = encodeURIComponent(shopConfig.upiId || 'mishracybercafe@upi');
+            const pn = encodeURIComponent(shopConfig.shopName || 'Cyber Cafe');
+            let uri = `upi://pay?pa=${pa}&pn=${pn}&cu=INR`;
+            if (amount && Number(amount) > 0) uri += `&am=${Number(amount).toFixed(2)}`;
+            if (note) uri += `&tn=${encodeURIComponent(note)}`;
+            return uri;
+        }
+
+        function copyText(text, successMsg) {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(() => showToast(successMsg)).catch(() => fallbackCopy(text, successMsg));
+            } else {
+                fallbackCopy(text, successMsg);
+            }
+        }
+
+        function fallbackCopy(text, successMsg) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.left = '-9999px';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast(successMsg);
+        }
+
+        function compressImage(file, maxDim = 1000, quality = 0.78) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onerror = reject;
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onerror = reject;
+                    img.onload = () => {
+                        let { width, height } = img;
+                        if (width > maxDim || height > maxDim) {
+                            if (width > height) { height = Math.round((height * maxDim) / width); width = maxDim; }
+                            else { width = Math.round((width * maxDim) / height); height = maxDim; }
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = width;
+                        canvas.height = height;
+                        const ctx = canvas.getContext('2d');
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillRect(0, 0, width, height);
+                        ctx.drawImage(img, 0, 0, width, height);
+                        resolve(canvas.toDataURL('image/jpeg', quality));
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        // --- Navigation ---
+        function switchTab(tab) {
+            const vCust = document.getElementById('viewCustomer');
+            const vShop = document.getElementById('viewShopkeeper');
+            const tCust = document.getElementById('tabCustomer');
+            const tShop = document.getElementById('tabShopkeeper');
+            if (tab === 'customer') {
+                vCust.classList.remove('hidden');
+                vShop.classList.add('hidden');
+                tCust.className = 'flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 sm:py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white text-indigo-700 shadow-sm';
+                tShop.className = 'flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 sm:py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900';
+            } else {
+                vCust.classList.add('hidden');
+                vShop.classList.remove('hidden');
+                tShop.className = 'flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 sm:py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white text-indigo-700 shadow-sm';
+                tCust.className = 'flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 sm:py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900';
+                checkLicenseLock();
+                renderDashboard();
+            }
+        }
+
+        // --- Customer Order Controls ---
+        function setOrderMode(mode) {
+            orderMode = mode;
+            const normBtn = document.getElementById('modeNormalBtn');
+            const idBtn   = document.getElementById('modeIdCardBtn');
+            const normSec = document.getElementById('normalUploadSection');
+            const idSec   = document.getElementById('idCardUploadSection');
+            if (mode === 'normal') {
+                normBtn.className = 'flex items-center justify-center gap-2 p-3 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-700 font-bold text-xs sm:text-sm transition';
+                idBtn.className   = 'flex items-center justify-center gap-2 p-3 rounded-xl border-2 border-slate-200 bg-white text-slate-600 hover:border-slate-300 font-bold text-xs sm:text-sm transition';
+                normSec.classList.remove('hidden'); idSec.classList.add('hidden');
+            } else {
+                idBtn.className   = 'flex items-center justify-center gap-2 p-3 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-700 font-bold text-xs sm:text-sm transition';
+                normBtn.className = 'flex items-center justify-center gap-2 p-3 rounded-xl border-2 border-slate-200 bg-white text-slate-600 hover:border-slate-300 font-bold text-xs sm:text-sm transition';
+                idSec.classList.remove('hidden'); normSec.classList.add('hidden');
+            }
+            updateEstimate();
+        }
+
+        function setPrintSide(side) {
+            printSide = side;
+            document.getElementById('sideSingleBtn').className = side === 'single'
+                ? 'p-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-800 text-xs sm:text-sm font-bold transition'
+                : 'p-2.5 rounded-xl border-2 border-slate-200 bg-white text-slate-700 text-xs sm:text-sm font-bold hover:border-slate-300 transition';
+            document.getElementById('sideBothBtn').className = side === 'both'
+                ? 'p-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-800 text-xs sm:text-sm font-bold transition'
+                : 'p-2.5 rounded-xl border-2 border-slate-200 bg-white text-slate-700 text-xs sm:text-sm font-bold hover:border-slate-300 transition';
+            updateEstimate();
+        }
+
+        function setPrintType(type) {
+            printType = type;
+            const miniA4 = document.getElementById('miniA4Sheet');
+            document.getElementById('typeBwBtn').className = type === 'bw'
+                ? 'p-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-800 text-left transition'
+                : 'p-2.5 rounded-xl border-2 border-slate-200 bg-white text-slate-700 text-left hover:border-slate-300 transition';
+            document.getElementById('typeColorBtn').className = type === 'color'
+                ? 'p-2.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-800 text-left transition'
+                : 'p-2.5 rounded-xl border-2 border-slate-200 bg-white text-slate-700 text-left hover:border-slate-300 transition';
+            miniA4.classList.toggle('grayscale', type === 'bw');
+            updateEstimate();
+        }
+
+        function adjustStepper(id, delta) {
+            const el = document.getElementById(id);
+            const min = parseInt(el.min || '1', 10), max = parseInt(el.max || '500', 10);
+            let val = parseInt(el.value || '1', 10) + delta;
+            el.value = Math.min(max, Math.max(min, isNaN(val) ? min : val));
+            updateEstimate();
+        }
+
+        function calculateBill() {
+            const copies = Math.max(1, parseInt(document.getElementById('copyCount').value || '1', 10));
+            if (orderMode === 'idcard') {
+                const perSheet = printType === 'color' ? Math.max(shopConfig.rateIdCard, shopConfig.rateColor) : shopConfig.rateIdCard;
+                return {
+                    total: perSheet * copies, copies, pages: 1,
+                    breakdown: `ID Card A4 × ${copies} ${copies > 1 ? 'copies' : 'copy'} • ${printType === 'color' ? 'Color' : 'B&W'}`
+                };
+            }
+            const pages = Math.max(1, parseInt(document.getElementById('pageCount').value || '1', 10));
+            const perCopy = printType === 'color'
+                ? pages * shopConfig.rateColor
+                : (printSide === 'both' ? Math.ceil(pages / 2) * shopConfig.rateBwBoth : pages * shopConfig.rateBw);
+            return {
+                total: perCopy * copies, copies, pages,
+                breakdown: `${pages} ${pages > 1 ? 'pages' : 'page'} × ${copies} ${copies > 1 ? 'copies' : 'copy'} • ${printType === 'color' ? 'Color' : 'B&W'} • ${printSide === 'both' ? 'Both-Side' : 'Single-Side'}`
+            };
+        }
+
+        function updateEstimate() {
+            const calc = calculateBill();
+            document.getElementById('estimatedBill').textContent = `₹${calc.total}`;
+            document.getElementById('billBreakdown').textContent = calc.breakdown;
+        }
+
+        async function handleNormalFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const imgEl = document.getElementById('normalImgPreview');
+            const pdfBadge = document.getElementById('normalPdfBadge');
+            const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+
+            if (isPdf) {
+                if (file.size > 3 * 1024 * 1024) {
+                    showToast('PDF 3MB se bada hai — file name save hoga.');
+                    normalFileData = { name: file.name, isPdf: true, dataUrl: null };
+                } else {
+                    const dataUrl = await new Promise((res) => { const r = new FileReader(); r.onload = (e) => res(e.target.result); r.readAsDataURL(file); });
+                    normalFileData = { name: file.name, isPdf: true, dataUrl };
+                }
+                imgEl.classList.add('hidden');
+                pdfBadge.classList.remove('hidden');
+                document.getElementById('normalPdfName').textContent = file.name;
+            } else {
+                const compressed = await compressImage(file, 1000, 0.78);
+                normalFileData = { name: file.name, isPdf: false, dataUrl: compressed };
+                pdfBadge.classList.add('hidden');
+                imgEl.src = compressed;
+                imgEl.classList.remove('hidden');
+            }
+            document.getElementById('normalUploadPrompt').classList.add('hidden');
+            document.getElementById('normalUploadPreviewWrap').classList.remove('hidden');
+            document.getElementById('normalFileNameLabel').textContent = `${file.name} (Change karne ke liye tap karein)`;
+            showToast('File select ho gayi!');
+        }
+
+        async function handleIdCardFile(event, side) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const compressed = await compressImage(file, 900, 0.8);
+            if (side === 'front') {
+                idFrontDataUrl = compressed;
+                document.getElementById('frontStatusText').textContent = `✓ ${file.name}`;
+                const img = document.getElementById('liveA4FrontImg'); img.src = compressed; img.classList.remove('hidden');
+                document.getElementById('liveA4FrontText').classList.add('hidden');
+            } else {
+                idBackDataUrl = compressed;
+                document.getElementById('backStatusText').textContent = `✓ ${file.name}`;
+                const img = document.getElementById('liveA4BackImg'); img.src = compressed; img.classList.remove('hidden');
+                document.getElementById('liveA4BackText').classList.add('hidden');
+            }
+            showToast(`${side === 'front' ? 'Front' : 'Back'} photo add ho gayi!`);
+        }
+
+        function submitOrder(event) {
+            event.preventDefault();
+            if (orderMode === 'normal' && !normalFileData) { showToast('Pehle photo ya PDF select karein!'); return; }
+            if (orderMode === 'idcard' && !idFrontDataUrl && !idBackDataUrl) { showToast('Kam se kam ek ID card photo upload karein!'); return; }
+
+            const name = document.getElementById('customerName').value.trim() || 'Guest';
+            const calc = calculateBill();
+            const token = nextTokenNo++;
+            localStorage.setItem(STORAGE_TOKEN_KEY, String(nextTokenNo));
+
+            orders.unshift({
+                id: 'ord_' + Date.now(), token, customerName: name, mode: orderMode, printType,
+                printSide: orderMode === 'normal' ? printSide : 'single',
+                pages: calc.pages, copies: calc.copies, bill: calc.total, status: 'pending',
+                createdAt: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
+                fileData: orderMode === 'normal' ? normalFileData : null,
+                idFront: orderMode === 'idcard' ? idFrontDataUrl : null,
+                idBack: orderMode === 'idcard' ? idBackDataUrl : null
+            });
+            saveOrders();
+            renderDashboard();
+
+            document.getElementById('printOrderForm').classList.add('hidden');
+            document.getElementById('tokenConfirmation').classList.remove('hidden');
+            document.getElementById('confirmedTokenNo').textContent = `#${token}`;
+            document.getElementById('confirmedName').textContent = name;
+            document.getElementById('confirmedBill').textContent = `₹${calc.total}`;
+            document.getElementById('confirmedUpiAmount').textContent = `₹${calc.total}`;
+            document.getElementById('confirmedUpiIdText').textContent = shopConfig.upiId;
+            document.getElementById('confirmedUpiQrBox').innerHTML = PureQR.toSVG(buildUpiUri(calc.total, `Token ${token} - ${name}`), 160);
+            showToast(`Order #${token} queue mein add ho gaya!`);
+        }
+
+        function resetCustomerForm() {
+            document.getElementById('printOrderForm').reset();
+            document.getElementById('printOrderForm').classList.remove('hidden');
+            document.getElementById('tokenConfirmation').classList.add('hidden');
+            normalFileData = idFrontDataUrl = idBackDataUrl = null;
+            document.getElementById('normalFileInput').value = '';
+            document.getElementById('idFrontInput').value = '';
+            document.getElementById('idBackInput').value = '';
+            document.getElementById('normalUploadPrompt').classList.remove('hidden');
+            document.getElementById('normalUploadPreviewWrap').classList.add('hidden');
+            document.getElementById('normalImgPreview').classList.add('hidden');
+            document.getElementById('normalPdfBadge').classList.add('hidden');
+            document.getElementById('frontStatusText').textContent = 'Tap karke Front photo select karein';
+            document.getElementById('backStatusText').textContent = 'Tap karke Back photo select karein';
+            document.getElementById('liveA4FrontImg').classList.add('hidden');
+            document.getElementById('liveA4FrontText').classList.remove('hidden');
+            document.getElementById('liveA4BackImg').classList.add('hidden');
+            document.getElementById('liveA4BackText').classList.remove('hidden');
+            setOrderMode('normal'); setPrintType('bw'); setPrintSide('single');
+            document.getElementById('pageCount').value = 1;
+            document.getElementById('copyCount').value = 1;
+            updateEstimate();
+        }
+
+        // --- Dashboard & Queue ---
+        function setFilter(filter) {
+            currentFilter = filter;
+            ['All', 'Pending', 'Done'].forEach((name) => {
+                document.getElementById('filter' + name).className = name.toLowerCase() === filter
+                    ? 'flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-indigo-700 shadow-sm transition'
+                    : 'flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+            });
+            renderDashboard();
+        }
+
+        function renderDashboard() {
+            const pendingCount = orders.filter(o => o.status === 'pending').length;
+            const doneCount    = orders.filter(o => o.status === 'done').length;
+            const totalEarn    = orders.filter(o => o.status === 'done').reduce((s, o) => s + Number(o.bill || 0), 0);
+
+            document.getElementById('pendingBadge').textContent = pendingCount;
+            document.getElementById('statPending').textContent = pendingCount;
+            document.getElementById('statCompleted').textContent = doneCount;
+            document.getElementById('statEarnings').textContent = `₹${totalEarn}`;
+
+            const filtered = orders.filter(o => currentFilter === 'all' ? true : o.status === currentFilter);
+            const tbody = document.getElementById('queueTableBody');
+            const empty = document.getElementById('emptyQueueState');
+            if (filtered.length === 0) { tbody.innerHTML = ''; empty.classList.remove('hidden'); return; }
+            empty.classList.add('hidden');
+
+            tbody.innerHTML = filtered.map(o => {
+                const isDone = o.status === 'done';
+                const modeLabel = o.mode === 'idcard'
+                    ? '<span class="px-2 py-0.5 bg-purple-100 text-purple-700 text-[10px] font-extrabold rounded">ID CARD A4</span>'
+                    : '<span class="px-2 py-0.5 bg-sky-100 text-sky-700 text-[10px] font-extrabold rounded">NORMAL</span>';
+                const typeLabel = o.printType === 'color'
+                    ? '<span class="px-2 py-0.5 bg-rose-100 text-rose-700 text-[10px] font-extrabold rounded">COLOR</span>'
+                    : '<span class="px-2 py-0.5 bg-slate-200 text-slate-700 text-[10px] font-extrabold rounded">B&W</span>';
+                const specs = o.mode === 'idcard' ? `${o.copies} ${o.copies > 1 ? 'copies' : 'copy'}` : `${o.pages} pg × ${o.copies} • ${o.printSide === 'both' ? 'Both-Side' : 'Single'}`;
+                return `
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="py-3.5 px-4 font-extrabold text-indigo-700 whitespace-nowrap">#${o.token}</td>
+                        <td class="py-3.5 px-4"><div class="font-bold text-slate-900">${escapeHtml(o.customerName)}</div><div class="text-[11px] text-slate-400">${escapeHtml(o.createdAt || '')}</div></td>
+                        <td class="py-3.5 px-4"><div class="flex flex-wrap items-center gap-1 mb-1">${modeLabel} ${typeLabel}</div><div class="text-xs text-slate-600">${specs}</div></td>
+                        <td class="py-3.5 px-4 font-extrabold text-slate-900 whitespace-nowrap">₹${o.bill}</td>
+                        <td class="py-3.5 px-4 whitespace-nowrap">${isDone ? '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">✓ Done</span>' : '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-700">● Pending</span>'}</td>
+                        <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                            <div class="inline-flex items-center gap-1.5">
+                                <button type="button" onclick="openOrderPreview('${o.id}')" class="px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg text-xs font-bold transition">Print / View</button>
+                                <button type="button" onclick="openOrderUpiModal('${o.id}')" class="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-lg text-xs font-bold transition">UPI QR</button>
+                                <button type="button" onclick="toggleOrderStatus('${o.id}')" class="px-2.5 py-1.5 ${isDone ? 'bg-slate-100 text-slate-600 hover:bg-slate-200' : 'bg-emerald-600 hover:bg-emerald-700 text-white'} rounded-lg text-xs font-bold transition">${isDone ? 'Undo' : 'Mark Done'}</button>
+                                <button type="button" onclick="deleteOrder('${o.id}')" title="Delete" class="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg transition">✕</button>
+                            </div>
+                        </td>
+                    </tr>`;
+            }).join('');
+        }
+
+        function toggleOrderStatus(id) {
+            const ord = orders.find(o => o.id === id);
+            if (!ord) return;
+            ord.status = ord.status === 'done' ? 'pending' : 'done';
+            saveOrders(); renderDashboard();
+            showToast(ord.status === 'done' ? `Token #${ord.token} Done mark ho gaya!` : `Token #${ord.token} Pending mein wapas gaya.`);
+        }
+
+        function deleteOrder(id) {
+            orders = orders.filter(o => o.id !== id);
+            saveOrders(); renderDashboard(); showToast('Order delete ho gaya.');
+        }
+
+        function clearCompletedOrders() {
+            const cnt = orders.filter(o => o.status === 'done').length;
+            if (!cnt) { showToast('Koi completed order nahi hai.'); return; }
+            orders = orders.filter(o => o.status !== 'done');
+            saveOrders(); renderDashboard(); showToast(`${cnt} completed orders clear ho gaye!`);
+        }
+
+        // --- Print Preview & UPI Modals ---
+        function openOrderPreview(id) {
+            const ord = orders.find(o => o.id === id);
+            if (!ord) return;
+            document.getElementById('modalTitle').textContent = `Token #${ord.token} — ${ord.customerName}`;
+            document.getElementById('modalSubtitle').textContent = `${ord.mode === 'idcard' ? 'ID Card A4 Layout' : 'Normal Print'} • ${ord.printType === 'color' ? 'Color' : 'B&W'} • ${ord.copies} copy`;
+            const area = document.getElementById('printableArea');
+            const filterClass = ord.printType === 'bw' ? 'grayscale' : '';
+
+            if (ord.mode === 'idcard') {
+                const f = ord.idFront ? `<img src="${ord.idFront}" class="max-w-full max-h-full object-contain ${filterClass}" alt="Front">` : `<span class="text-xs text-slate-400 font-bold">FRONT MISSING</span>`;
+                const b = ord.idBack ? `<img src="${ord.idBack}" class="max-w-full max-h-full object-contain ${filterClass}" alt="Back">` : `<span class="text-xs text-slate-400 font-bold">BACK MISSING</span>`;
+                area.innerHTML = `<div class="w-full h-full flex flex-col items-center justify-center gap-8 p-4"><div class="w-[85%] h-[36%] border border-slate-300 rounded-lg flex items-center justify-center p-2 bg-white overflow-hidden">${f}</div><div class="w-[85%] border-t border-dashed border-slate-300"></div><div class="w-[85%] h-[36%] border border-slate-300 rounded-lg flex items-center justify-center p-2 bg-white overflow-hidden">${b}</div></div>`;
+            } else if (ord.fileData && ord.fileData.isPdf) {
+                area.innerHTML = `<div class="text-center p-6 space-y-4"><div class="w-16 h-16 mx-auto rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center font-extrabold text-xl">PDF</div><h4 class="font-bold text-slate-900">${escapeHtml(ord.fileData.name)}</h4><p class="text-xs text-slate-500">Pages: ${ord.pages} • Copies: ${ord.copies}</p>${ord.fileData.dataUrl ? `<a href="${ord.fileData.dataUrl}" download="${escapeHtml(ord.fileData.name)}" class="inline-block px-4 py-2 bg-indigo-600 text-white text-xs font-bold rounded-xl no-print">Download PDF</a>` : '<p class="text-xs text-amber-600 font-semibold">PDF 3MB se bada tha.</p>'}</div>`;
+            } else if (ord.fileData && ord.fileData.dataUrl) {
+                area.innerHTML = `<div class="w-full h-full flex items-center justify-center p-2"><img src="${ord.fileData.dataUrl}" class="max-w-full max-h-full object-contain ${filterClass}" alt="Print Document"></div>`;
+            } else {
+                area.innerHTML = '<p class="text-sm text-slate-500">Preview available nahi hai.</p>';
+            }
+            openModal('previewModal');
+        }
+
+        function openShopPosterModal() {
+            const uploadUrl = getCustomerUploadUrl();
+            const upiUri = buildUpiUri();
+            document.getElementById('modalTitle').textContent = 'Full A4 Counter QR Poster';
+            document.getElementById('modalSubtitle').textContent = 'Print karke dukaan ke counter par chipkayein';
+            document.getElementById('printableArea').innerHTML = `
+                <div class="w-full h-full flex flex-col items-center justify-between text-center p-4 border-4 border-indigo-600 rounded-2xl">
+                    <div class="w-full bg-indigo-600 text-white py-3 px-4 rounded-xl">
+                        <h2 class="text-xl font-extrabold tracking-tight">${escapeHtml(shopConfig.shopName)}</h2>
+                        <p class="text-[11px] text-indigo-100 mt-0.5">Scan Karein — Seedha File Bhejein & UPI Pay Karein</p>
+                    </div>
+                    <div class="grid grid-cols-1 gap-4 w-full my-3">
+                        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col items-center">
+                            <span class="px-2.5 py-0.5 bg-indigo-100 text-indigo-700 text-[10px] font-extrabold rounded uppercase mb-1.5">Step 1: Photo / PDF Upload QR</span>
+                            <div class="w-36 h-36 bg-white p-1.5 rounded-lg border border-slate-200">${PureQR.toSVG(uploadUrl, 144)}</div>
+                            <p class="text-[10px] text-slate-500 mt-1.5 font-medium">WhatsApp save karne ki zaroorat nahi — turant Token lein</p>
+                        </div>
+                        <div class="bg-emerald-50/60 border border-emerald-200 rounded-xl p-3 flex flex-col items-center">
+                            <span class="px-2.5 py-0.5 bg-emerald-100 text-emerald-700 text-[10px] font-extrabold rounded uppercase mb-1.5">Step 2: UPI Payment QR</span>
+                            <div class="w-32 h-32 bg-white p-1.5 rounded-lg border border-emerald-200">${PureQR.toSVG(upiUri, 128)}</div>
+                            <p class="text-[11px] font-mono font-bold text-emerald-800 mt-1.5">${escapeHtml(shopConfig.upiId)}</p>
+                        </div>
+                    </div>
+                    <div class="w-full text-[10px] text-slate-500 border-t border-slate-200 pt-2 flex justify-between px-2">
+                        <span>B&W: ₹${shopConfig.rateBw}/pg</span>
+                        <span>Color: ₹${shopConfig.rateColor}/pg</span>
+                        <span>ID Card A4: ₹${shopConfig.rateIdCard}</span>
+                    </div>
+                </div>`;
+            openModal('previewModal');
+        }
+
+        const closePreviewModal = () => closeModal('previewModal');
+
+        function openOrderUpiModal(id) {
+            const ord = orders.find(o => o.id === id);
+            if (!ord) return;
+            document.getElementById('upiModalTitle').textContent = `Token #${ord.token} — UPI Payment`;
+            document.getElementById('upiModalCustomer').textContent = ord.customerName;
+            document.getElementById('upiModalAmount').textContent = `₹${ord.bill}`;
+            document.getElementById('upiModalId').textContent = shopConfig.upiId;
+            document.getElementById('upiModalQrBox').innerHTML = PureQR.toSVG(buildUpiUri(ord.bill, `Token ${ord.token} - ${ord.customerName}`), 190);
+            openModal('upiModal');
+        }
+
+        const closeUpiModal = () => closeModal('upiModal');
+
+        // --- Settings Modal & Reseller Tools ---
+        function openSettingsModal() {
+            const seller = isSellerMode();
+            const shopInp = document.getElementById('setShopName');
+            shopInp.value = shopConfig.shopName;
+            shopInp.disabled = !seller;
+            document.getElementById('shopNameLockHint').classList.toggle('hidden', seller);
+            document.getElementById('resellerPanel').classList.toggle('hidden', !seller);
+
+            document.getElementById('setUpiId').value      = shopConfig.upiId;
+            document.getElementById('setCustomUrl').value  = shopConfig.customUrl || '';
+            document.getElementById('setRateBw').value     = shopConfig.rateBw;
+            document.getElementById('setRateBwBoth').value = shopConfig.rateBwBoth;
+            document.getElementById('setRateColor').value  = shopConfig.rateColor;
+            document.getElementById('setRateIdCard').value = shopConfig.rateIdCard;
+            document.getElementById('generatedClientLink').value = '';
+            document.getElementById('generatedKeyDisplay').classList.add('hidden');
+            openModal('settingsModal');
+        }
+
+        const closeSettingsModal = () => closeModal('settingsModal');
+
+        function saveSettingsFromModal() {
+            if (isSellerMode()) {
+                shopConfig.shopName = document.getElementById('setShopName').value.trim() || 'Mishra Cyber Cafe';
+            }
+            shopConfig.upiId      = document.getElementById('setUpiId').value.trim() || 'mishracybercafe@upi';
+            shopConfig.customUrl  = document.getElementById('setCustomUrl').value.trim();
+            shopConfig.rateBw     = Math.max(1, parseInt(document.getElementById('setRateBw').value || '2', 10));
+            shopConfig.rateBwBoth = Math.max(1, parseInt(document.getElementById('setRateBwBoth').value || '3', 10));
+            shopConfig.rateColor  = Math.max(1, parseInt(document.getElementById('setRateColor').value || '10', 10));
+            shopConfig.rateIdCard = Math.max(1, parseInt(document.getElementById('setRateIdCard').value || '10', 10));
+            saveConfig();
+            applyShopConfigUI();
+            closeSettingsModal();
+            showToast('Shop settings aur QR codes update ho gaye!');
+        }
+
+        function buildClientPackage() {
+            const base = getCleanBaseUrl();
+            const shopNameVal = document.getElementById('setShopName').value.trim() || 'Cyber Cafe';
+            const upiVal      = document.getElementById('setUpiId').value.trim() || 'shop@upi';
+            const licenseKey  = computeLicenseKey(shopNameVal);
+            const params = new URLSearchParams({
+                shop: shopNameVal,
+                upi: upiVal,
+                bw: document.getElementById('setRateBw').value || '2',
+                bwboth: document.getElementById('setRateBwBoth').value || '3',
+                color: document.getElementById('setRateColor').value || '10',
+                id: document.getElementById('setRateIdCard').value || '10',
+                key: licenseKey
+            });
+            return { shopNameVal, upiVal, licenseKey, finalUrl: `${base}?${params.toString()}` };
+        }
+
+        function generateAndCopyClientLink() {
+            const pkg = buildClientPackage();
+            document.getElementById('generatedClientLink').value = pkg.finalUrl;
+            const keyBox = document.getElementById('generatedKeyDisplay');
+            keyBox.textContent = `License Key: ${pkg.licenseKey}`;
+            keyBox.classList.remove('hidden');
+            copyText(pkg.finalUrl, `Client link copied! Key: ${pkg.licenseKey}`);
+        }
+
+        function copyClientWhatsAppMessage() {
+            const pkg = buildClientPackage();
+            document.getElementById('generatedClientLink').value = pkg.finalUrl;
+            const keyBox = document.getElementById('generatedKeyDisplay');
+            keyBox.textContent = `License Key: ${pkg.licenseKey}`;
+            keyBox.classList.remove('hidden');
+            const msg = `Namaste! Aapka *${pkg.shopNameVal}* ka CyberQueue Print & QR Manager ready hai.\n\n*Direct Activation Link:*\n${pkg.finalUrl}\n\n*Registered Shop Name:* ${pkg.shopNameVal}\n*License Key:* ${pkg.licenseKey}\n\nLink kholte hi aapka Dashboard, Shop QR Poster aur UPI QR apne aap set ho jayega.`;
+            copyText(msg, 'WhatsApp message copy ho gaya!');
+        }
+
+        function updateCustomUrlInline(val) {
+            shopConfig.customUrl = val.trim();
+            saveConfig();
+            applyShopConfigUI();
+            showToast('Upload QR link update ho gaya!');
+        }
+
+        const copyUploadUrl = () => copyText(getCustomerUploadUrl(), 'Upload link copy ho gaya!');
+
+        function downloadUploadQrPng() {
+            const a = document.createElement('a');
+            a.href = PureQR.toPNGDataURL(getCustomerUploadUrl(), 600);
+            a.download = `${shopConfig.shopName.replace(/\s+/g, '_')}_Upload_QR.png`;
+            a.click();
+            showToast('Upload QR PNG download ho gaya!');
+        }
+
+        function applyShopConfigUI() {
+            const uploadUrl = getCustomerUploadUrl();
+            document.getElementById('headerShopName').textContent = shopConfig.shopName;
+            document.getElementById('bannerShopName').textContent = shopConfig.shopName;
+            document.getElementById('panelShopName').textContent  = shopConfig.shopName;
+            document.getElementById('panelUpiId').textContent     = shopConfig.upiId;
+            document.getElementById('inlineUploadUrlInput').value = uploadUrl;
+            document.getElementById('bwRateHint').textContent     = `₹${shopConfig.rateBw} / page`;
+            document.getElementById('colorRateHint').textContent  = `₹${shopConfig.rateColor} / page`;
+            document.getElementById('idCardRateHint').textContent = `₹${shopConfig.rateIdCard}`;
+            document.getElementById('ownerUploadQrBox').innerHTML = PureQR.toSVG(uploadUrl, 144);
+            document.getElementById('ownerUpiQrBox').innerHTML    = PureQR.toSVG(buildUpiUri(), 144);
+            updateEstimate();
+            updateStatusBadge();
+        }
+
+        function openModal(id) {
+            const el = document.getElementById(id);
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+        }
+
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+
+        // --- Initial Boot ---
+        window.addEventListener('DOMContentLoaded', () => {
+            applyShopConfigUI();
+            renderDashboard();
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('mode') === 'customer') {
+                switchTab('customer');
+            } else {
+                checkLicenseLock();
+                switchTab('shopkeeper');
+            }
+        });
+    </script>
+</body>
+</html>
